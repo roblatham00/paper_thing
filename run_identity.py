@@ -1,29 +1,67 @@
+#!/usr/bin/env python3
+
+"""
+Phase-2 identity pipeline runner.
+
+This script:
+- opens corpus.db (read-only)
+- opens identity.db
+- runs a resolution strategy
+"""
+
+import sqlite3
 from paper_corpus.store.identity import IdentityStore
+from paper_corpus.pipeline.resolve_authors import resolve_authors_v0
 
-store = IdentityStore("identity.db")
 
-run_id = store.start_run(
-    strategy="author_identity_v0",
-    parameters={"use_orcid": True, "use_coauthors": True},
-)
+CORPUS_DB = "corpus.db"
+IDENTITY_DB = "identity.db"
 
-identity_id = store.create_identity(
-    run_id,
-    label="Robert Ross (ORCID 0000-0002-5435-5857)",
-    confidence=0.9,
-)
 
-store.add_identity_member(identity_id, author_id="A5036808423")
+def main():
+    # ------------------------------------------------------------
+    # Open corpus DB (read-only)
+    # ------------------------------------------------------------
 
-store.add_evidence(
-    identity_id,
-    evidence_type="orcid_match",
-    author_id="A5036808423",
-    evidence_value="0000-0002-5435-5857",
-    strength=0.9,
-    source="openalex",
-)
+    corpus = sqlite3.connect(
+        f"file:{CORPUS_DB}?mode=ro",
+        uri=True,
+    )
+    corpus.row_factory = sqlite3.Row
 
-store.complete_run(run_id)
-store.close()
+    # ------------------------------------------------------------
+    # Open identity DB
+    # ------------------------------------------------------------
+
+    identity = IdentityStore(IDENTITY_DB)
+
+    run_id = identity.start_run(
+        strategy="author_identity_v0_orcid",
+        notes="Singleton identities + ORCID grouping only",
+    )
+
+    # ------------------------------------------------------------
+    # Run resolution
+    # ------------------------------------------------------------
+
+    resolve_authors_v0(
+        corpus_conn=corpus,
+        identity_store=identity,
+        run_id=run_id,
+    )
+
+    # ------------------------------------------------------------
+    # Finalize
+    # ------------------------------------------------------------
+
+    identity.complete_run(run_id)
+
+    corpus.close()
+    identity.close()
+
+    print(f"Identity resolution complete (run_id={run_id})")
+
+
+if __name__ == "__main__":
+    main()
 
