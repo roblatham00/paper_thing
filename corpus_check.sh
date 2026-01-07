@@ -76,5 +76,25 @@ LIMIT 20;
 SQL
 
 echo
+echo "== Abstract snippets (selected abstracts) =="
+sqlite3 corpus.db -header -column <<'SQL'
+SELECT
+  p.paper_id,
+  substr(p.title, 1, 50) || CASE WHEN length(p.title) > 50 THEN '…' ELSE '' END AS title,
+  substr(
+    replace(replace(p.abstract, char(10), ' '), char(13), ' '),
+    1,
+    200
+  ) || CASE
+         WHEN length(p.abstract) > 200 THEN '…'
+         ELSE ''
+       END AS abstract_snippet
+FROM papers p
+WHERE p.abstract IS NOT NULL
+ORDER BY length(p.abstract) DESC
+LIMIT 10;
+SQL
+
+echo
 echo "✅ Sanity check complete."
 

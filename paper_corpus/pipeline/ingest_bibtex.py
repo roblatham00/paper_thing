@@ -16,14 +16,16 @@ def ingest_bibtex(path, s2_client, oa_client, store):
 
         store.upsert_paper(paper)
 
-        # Store abstract as content unit
+        # Store abstract as in separate table
         if paper.abstract:
-            store.upsert_content_unit(
-                unit_id="u:abstract",
+            store.insert_abstract(
                 paper_id=paper.paper_id,
-                type="abstract",
-                text=paper.abstract,
+                source="openalex",
+                abstract_text=paper.abstract,
+                confidence=0.8,
+                select=True,
             )
+
 
         # 🔹 NEW: normalize authors
         for idx, author in enumerate(paper.authors):
@@ -40,4 +42,3 @@ def ingest_bibtex(path, s2_client, oa_client, store):
                 author_id=author_id,
                 position=idx,
             )
-

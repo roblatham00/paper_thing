@@ -75,6 +75,21 @@ class SQLiteStore:
         )
         """)
 
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS paper_abstracts (
+            abstract_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            paper_id       TEXT NOT NULL,
+            source         TEXT NOT NULL,
+            abstract_text  TEXT NOT NULL,
+            language       TEXT DEFAULT 'en',
+            version        TEXT,
+            retrieved_at   TEXT NOT NULL,
+            confidence     REAL,
+            is_selected    INTEGER DEFAULT 0,
+            FOREIGN KEY (paper_id) REFERENCES papers(paper_id)
+        )
+        """)
+
         self.conn.commit()
 
     # ---------- existing methods ----------
@@ -102,12 +117,12 @@ class SQLiteStore:
         self.conn.execute(
             """
             INSERT OR REPLACE INTO papers
-            VALUES (?, ?, ?, ?, ?, ?)
+              (paper_id, title, year, venue, metadata)
+            VALUES (?, ?, ?, ?, ?)
             """,
             (
                 paper.paper_id,
                 paper.title,
-                paper.abstract,
                 paper.year,
                 paper.venue,
                 json.dumps({
@@ -154,5 +169,30 @@ class SQLiteStore:
             """,
             (paper_id, author_id, position),
         )
+        self.conn.commit()
+
+    def insert_abstract(
+        self,
+        paper_id: str,
+        source: str,
+        abstract_text: str,
+        confidence: float | None = None,
+        select: bool = False,
+    ):
+        self.conn.execute(
+            """
+            INSERT INTO paper_abstracts
+              (paper_id, source, abstract_text, confidence, retrieved_at, is_selected)
+            VALUES (?, ?, ?, ?, datetime('now'), ?)
+            """,
+            (paper_id, source, abstract_text, confidence, int(select)),
+        )
+
+        if select:
+            self.conn.execute(
+                "UPDATE papers SET abstract = ? WHERE paper_id = ?",
+                (abstract_text, paper_id),
+            )
+
         self.conn.commit()
 
