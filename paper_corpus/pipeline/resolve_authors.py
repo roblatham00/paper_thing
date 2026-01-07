@@ -200,54 +200,77 @@ def resolve_authors_v1(corpus_conn, identity_store, run_id):
     # Step 4: Co-author overlap relations (NEW)
     # ------------------------------------------------------------
 
+
+    # Identify "suspicious" author pairs
+    suspicious_pairs = set()
+
     for i, a in enumerate(authors):
         for b in authors[i + 1 :]:
-            ca = coauthors.get(a["author_id"], set())
-            cb = coauthors.get(b["author_id"], set())
-
-            overlap = jaccard(ca, cb)
-            if overlap < COAUTHOR_OVERLAP_THRESHOLD:
+            # Condition 1: high name similarity
+            sim = name_similarity(
+                a["normalized_name"],
+                b["normalized_name"],
+            )
+            if sim >= NAME_SIMILARITY_THRESHOLD:
+                suspicious_pairs.add((a["author_id"], b["author_id"]))
                 continue
 
-            ida = identity_for_author[a["author_id"]]
-            idb = identity_for_author[b["author_id"]]
-            if ida == idb:
-                continue
+            # Condition 2: at least one ORCID missing
+            if not a["orcid"] or not b["orcid"]:
+                suspicious_pairs.add((a["author_id"], b["author_id"]))
 
-            relation_type = classify_relation(
-                a["orcid"], b["orcid"], "coauthor_overlap"
-            )
+    # Compute co-author overlap ONLY for suspicious pairs
+    for aid, bid in suspicious_pairs:
+        ca = coauthors.get(aid, set())
+        cb = coauthors.get(bid, set())
 
-            identity_store.add_identity_relation(
-                ida,
-                idb,
-                relation_type=relation_type,
-                strength=overlap,
-                details={
-                    "overlap": overlap,
-                    "a_coauthors": len(ca),
-                    "b_coauthors": len(cb),
-                },
-            )
+        overlap = jaccard(ca, cb)
+        if overlap < COAUTHOR_OVERLAP_THRESHOLD:
+            continue
 
-            # Evidence for each identity
-            identity_store.add_evidence(
-                ida,
-                evidence_type="coauthor_overlap",
-                author_id=a["author_id"],
-                evidence_value=b["author_id"],
-                strength=overlap,
-                source="corpus",
-                details={"other_author_id": b["author_id"]},
-            )
+        ida = identity_for_author[aid]
+        idb = identity_for_author[bid]
+        if ida == idb:
+            continue
 
-            identity_store.add_evidence(
-                idb,
-                evidence_type="coauthor_overlap",
-                author_id=b["author_id"],
-                evidence_value=a["author_id"],
-                strength=overlap,
-                source="corpus",
-                details={"other_author_id": a["author_id"]},
-            )
+        # Fetch ORCIDs for relation typing
+        a = next(x for x in authors if x["author_id"] == aid)
+        b = next(x for x in authors if x["author_id"] == bid)
+
+        relation_type = classify_relation(
+            a["orcid"], b["orcid"], "coauthor_overlap"
+        )
+
+        identity_store.add_identity_relation(
+            ida,
+            idb,
+            relation_type=relation_type,
+            strength=overlap,
+            details={
+                "overlap": overlap,
+                "a_coauthors": len(ca),
+                "b_coauthors": len(cb),
+            },
+        )
+
+        # Evidence for each identity
+        identity_store.add_evidence(
+            ida,
+            evidence_type="coauthor_overlap",
+            author_id=aid,
+            evidence_value=bid,
+            strength=overlap,
+            source="corpus",
+            details={"other_author_id": bid},
+        )
+
+        identity_store.add_evidence(
+            idb,
+            evidence_type="coauthor_overlap",
+            author_id=bid,
+            evidence_value=aid,
+            strength=overlap,
+            source="corpus",
+            details={"other_author_id": aid},
+        )
 
