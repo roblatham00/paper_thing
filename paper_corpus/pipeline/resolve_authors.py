@@ -1,25 +1,38 @@
 """
-Phase-2 author identity resolution logic.
+Phase-2 author identity resolution logic (v1.1).
 
-This module contains NO file I/O and NO CLI logic.
-It operates purely on:
-  - a corpus DB connection (read-only)
-  - an IdentityStore (write-only)
+Adds:
+- ORCID-aware name similarity relation types
+
+Does NOT:
+- change identity membership rules
+- resolve ORCID conflicts
 """
 
 from collections import defaultdict
+from difflib import SequenceMatcher
 
 
-def resolve_authors_v0(corpus_conn, identity_store, run_id):
+NAME_SIMILARITY_THRESHOLD = 0.85
+ORCID_CONFLICT_STRENGTH_CAP = 0.95  # UX cap, not semantic
+
+
+def name_similarity(a: str, b: str) -> float:
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def classify_name_relation(a_orcid, b_orcid) -> str:
     """
-    Phase-2 v0 resolution strategy:
-
-    Rules:
-    - Every author row gets an identity (singleton baseline)
-    - Authors with the same non-null ORCID are grouped
-    - No name-only or co-author merging
+    Determine relation type based on ORCID context.
     """
+    if a_orcid and b_orcid and a_orcid != b_orcid:
+        return "name_similar_orcid_conflict"
+    if a_orcid or b_orcid:
+        return "name_similar_orcid_unknown"
+    return "name_similar_no_orcid"
 
+
+def resolve_authors_v1(corpus_conn, identity_store, run_id):
     rows = corpus_conn.execute(
         """
         SELECT author_id, name, normalized_name, orcid
@@ -38,7 +51,7 @@ def resolve_authors_v0(corpus_conn, identity_store, run_id):
     ]
 
     # ------------------------------------------------------------
-    # Group by ORCID
+    # Step 1: ORCID grouping (unchanged)
     # ------------------------------------------------------------
 
     by_orcid = defaultdict(list)
@@ -46,11 +59,7 @@ def resolve_authors_v0(corpus_conn, identity_store, run_id):
         if a["orcid"]:
             by_orcid[a["orcid"]].append(a)
 
-    assigned = set()
-
-    # ------------------------------------------------------------
-    # Create identities for ORCID groups
-    # ------------------------------------------------------------
+    identity_for_author = {}
 
     for orcid, group in by_orcid.items():
         identity_id = identity_store.create_identity(
@@ -75,14 +84,14 @@ def resolve_authors_v0(corpus_conn, identity_store, run_id):
                 source="corpus",
             )
 
-            assigned.add(a["author_id"])
+            identity_for_author[a["author_id"]] = identity_id
 
     # ------------------------------------------------------------
-    # Create singleton identities for remaining authors
+    # Step 2: Singleton identities (unchanged)
     # ------------------------------------------------------------
 
     for a in authors:
-        if a["author_id"] in assigned:
+        if a["author_id"] in identity_for_author:
             continue
 
         identity_id = identity_store.create_identity(
@@ -105,4 +114,79 @@ def resolve_authors_v0(corpus_conn, identity_store, run_id):
             strength=0.5,
             source="corpus",
         )
+
+        identity_for_author[a["author_id"]] = identity_id
+
+    # ------------------------------------------------------------
+    # Step 3: Name similarity evidence + ORCID-aware relations
+    # ------------------------------------------------------------
+
+    for i, a in enumerate(authors):
+        for b in authors[i + 1 :]:
+            sim = name_similarity(
+                a["normalized_name"],
+                b["normalized_name"],
+            )
+
+            if sim < NAME_SIMILARITY_THRESHOLD:
+                continue
+
+            ida = identity_for_author[a["author_id"]]
+            idb = identity_for_author[b["author_id"]]
+
+            if ida == idb:
+                continue
+
+            relation_type = classify_name_relation(
+                a["orcid"],
+                b["orcid"],
+            )
+
+            # Cap strength for ORCID conflict (UX choice)
+            strength = (
+                min(sim, ORCID_CONFLICT_STRENGTH_CAP)
+                if relation_type == "name_similar_orcid_conflict"
+                else sim
+            )
+
+            # Evidence for each identity
+            identity_store.add_evidence(
+                ida,
+                evidence_type="name_similarity",
+                author_id=a["author_id"],
+                evidence_value=b["normalized_name"],
+                strength=strength,
+                source="heuristic",
+                details={
+                    "other_author_id": b["author_id"],
+                    "relation_type": relation_type,
+                },
+            )
+
+            identity_store.add_evidence(
+                idb,
+                evidence_type="name_similarity",
+                author_id=b["author_id"],
+                evidence_value=a["normalized_name"],
+                strength=strength,
+                source="heuristic",
+                details={
+                    "other_author_id": a["author_id"],
+                    "relation_type": relation_type,
+                },
+            )
+
+            # Cross-identity relation
+            identity_store.add_identity_relation(
+                ida,
+                idb,
+                relation_type=relation_type,
+                strength=strength,
+                details={
+                    "a": a["normalized_name"],
+                    "b": b["normalized_name"],
+                    "a_orcid": a["orcid"],
+                    "b_orcid": b["orcid"],
+                },
+            )
 

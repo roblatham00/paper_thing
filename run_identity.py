@@ -11,7 +11,7 @@ This script:
 
 import sqlite3
 from paper_corpus.store.identity import IdentityStore
-from paper_corpus.pipeline.resolve_authors import resolve_authors_v0
+from paper_corpus.pipeline.resolve_authors import resolve_authors_v1
 
 
 CORPUS_DB = "corpus.db"
@@ -36,7 +36,7 @@ def main():
     identity = IdentityStore(IDENTITY_DB)
 
     run_id = identity.start_run(
-        strategy="author_identity_v0_orcid",
+        strategy="author_identity_v1_orcid",
         notes="Singleton identities + ORCID grouping only",
     )
 
@@ -44,7 +44,7 @@ def main():
     # Run resolution
     # ------------------------------------------------------------
 
-    resolve_authors_v0(
+    resolve_authors_v1(
         corpus_conn=corpus,
         identity_store=identity,
         run_id=run_id,
