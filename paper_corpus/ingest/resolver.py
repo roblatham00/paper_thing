@@ -14,7 +14,7 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
     print("  Year:", entry.year)
     time.sleep(delay)
 
-    if entry.doi:
+    if s2_client and entry.doi:
         data = s2_client.get_paper_by_doi(entry.doi)
         print("  S2 lookup:", "HIT" if data else "MISS")
         if data:
@@ -30,8 +30,7 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
                 "confidence": 0.95
             }
 
-    #if entry.title:
-    if False:
+    if s2_client and entry.title:
         data = s2_client.search_by_title(normalized_title, entry.year)
         print("  S2 lookup:", "HIT" if data else "MISS")
         if data:
