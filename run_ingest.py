@@ -3,7 +3,7 @@ import os
 from paper_corpus.ingest.semantic_scholar import SemanticScholarClient
 from paper_corpus.ingest.openalex import OpenAlexClient
 from paper_corpus.pipeline.ingest_bibtex import ingest_bibtex
-from paper_corpus.store.sqlite import SQLiteStore
+from paper_corpus.store.corpus import SQLiteStore
 
 if __name__ == "__main__":
     api_key = os.environ.get("SEMANTICSCHOLAR_API_KEY")
