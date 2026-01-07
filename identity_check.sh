@@ -52,23 +52,57 @@ WHERE evidence_type = 'name_similarity'
 LIMIT 20;
 SQL
 
+
+CORPUS_DB="corpus.db"
+
 echo
-echo "== Cross-identity similarity relations (with labels) =="
-sqlite3 "$DB" -header -column <<'SQL'
+echo "== Cross-identity similarity relations (name + ORCID, **REFERENCING CORPUS.DB**) =="
+sqlite3 "$DB" -header -column <<SQL
+ATTACH DATABASE '$CORPUS_DB' AS corpus;
+
+WITH identity_orcid AS (
+  SELECT
+    identity_id,
+    MAX(
+      CASE
+        WHEN evidence_type = 'orcid_match' THEN evidence_value
+        ELSE NULL
+      END
+    ) AS orcid
+  FROM identity_evidence
+  GROUP BY identity_id
+),
+identity_name AS (
+  SELECT
+    m.identity_id,
+    MIN(a.name) AS name
+  FROM author_identity_member m
+  JOIN corpus.authors a
+    ON m.author_id = a.author_id
+  GROUP BY m.identity_id
+)
 SELECT
   r.identity_a,
-  ia.label AS identity_a_label,
+  na.name        AS identity_a_name,
+  oa.orcid       AS identity_a_orcid,
   r.identity_b,
-  ib.label AS identity_b_label,
+  nb.name        AS identity_b_name,
+  ob.orcid       AS identity_b_orcid,
   r.relation_type,
   ROUND(r.strength, 2) AS strength
 FROM identity_relation r
-JOIN author_identity ia
-  ON r.identity_a = ia.identity_id
-JOIN author_identity ib
-  ON r.identity_b = ib.identity_id
+LEFT JOIN identity_name na
+  ON r.identity_a = na.identity_id
+LEFT JOIN identity_name nb
+  ON r.identity_b = nb.identity_id
+LEFT JOIN identity_orcid oa
+  ON r.identity_a = oa.identity_id
+LEFT JOIN identity_orcid ob
+  ON r.identity_b = ob.identity_id
 ORDER BY r.strength DESC;
 SQL
+
+
 
 echo
 echo "✅ Identity inspection complete."
