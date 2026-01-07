@@ -29,11 +29,12 @@ def ingest_bibtex(path, s2_client, oa_client, store):
         for idx, author in enumerate(paper.authors):
             author_id = author.get("author_id")
             name = author.get("name")
+            orcid = author.get("orcid")
 
             if not author_id or not name:
                 continue
 
-            store.upsert_author(author_id, name)
+            store.upsert_author(author_id, name, orcid)
             store.link_paper_author(
                 paper_id=paper.paper_id,
                 author_id=author_id,

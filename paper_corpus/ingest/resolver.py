@@ -64,23 +64,40 @@ def paper_from_s2(data: dict) -> Paper:
 
 
 def paper_from_openalex(data: dict) -> Paper:
+    authors = []
+
+    for a in data.get("authorships", []):
+        author = a.get("author", {})
+
+        orcid = author.get("orcid")
+        if orcid:
+            # Normalize to bare ORCID iD (no URL)
+            orcid = orcid.replace("https://orcid.org/", "").strip()
+
+        authors.append(
+            {
+                "author_id": author.get("id"),  # OpenAlex author ID
+                "name": author.get("display_name"),
+                "orcid": orcid,  # may be None
+            }
+        )
+
     return Paper(
-        paper_id=data["id"],  # OpenAlex ID
+        paper_id=data["id"],  # OpenAlex work ID
         title=data["title"],
-        abstract=reconstruct_abstract(data.get("abstract_inverted_index")),
+        abstract=reconstruct_abstract(
+            data.get("abstract_inverted_index")
+        ),
         year=data.get("publication_year"),
         venue=data.get("host_venue", {}).get("display_name"),
-        authors=[
-            {
-                "author_id": a["author"]["id"],
-                "name": a["author"]["display_name"],
-            }
-            for a in data.get("authorships", [])
-        ],
+        authors=authors,
         external_ids=data.get("ids", {}),
-        fields_of_study=[c["display_name"] for c in data.get("concepts", [])],
+        fields_of_study=[
+            c["display_name"] for c in data.get("concepts", [])
+        ],
         citation_count=data.get("cited_by_count", 0),
     )
+
 
 def normalize_string(title: str) -> str:
     if not title:

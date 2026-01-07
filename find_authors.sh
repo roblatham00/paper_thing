@@ -20,7 +20,8 @@ echo "----------------------------------------"
 sqlite3 -cmd ".mode column" -cmd ".headers on" "$DB" <<EOF
 SELECT
   author_id,
-  name
+  name,
+  orcid
 FROM authors
 WHERE
   lower(name) LIKE lower('%$QUERY%')

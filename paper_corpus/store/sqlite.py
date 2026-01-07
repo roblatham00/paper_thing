@@ -60,7 +60,8 @@ class SQLiteStore:
         CREATE TABLE IF NOT EXISTS authors (
             author_id TEXT PRIMARY KEY,
             name TEXT,
-            normalized_name TEXT
+            normalized_name TEXT,
+            orcid TEXT
         )
         """)
 
@@ -131,13 +132,17 @@ class SQLiteStore:
 
     # ---------- NEW author helpers ----------
 
-    def upsert_author(self, author_id: str, name: str):
+    def upsert_author(self, author_id: str, name: str, orcid: str | None = None):
         self.conn.execute(
             """
-            INSERT OR IGNORE INTO authors (author_id, name, normalized_name)
-            VALUES (?, ?, ?)
+            INSERT INTO authors (author_id, name, normalized_name, orcid)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(author_id) DO UPDATE SET
+                name = excluded.name,
+                normalized_name = excluded.normalized_name,
+                orcid = COALESCE(authors.orcid, excluded.orcid)
             """,
-            (author_id, name, normalize_author_name(name)),
+            (author_id, name, normalize_author_name(name), orcid),
         )
         self.conn.commit()
 

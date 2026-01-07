@@ -14,71 +14,16 @@ echo
 echo "== Table row counts =="
 sqlite3 "$DB" <<'SQL'
 .headers on
-.mode column
-SELECT 'raw_bibtex'     AS table_name, COUNT(*) AS rows FROM raw_bibtex
+SELECT 'papers' AS table_name, COUNT(*) AS rows FROM papers
 UNION ALL
-SELECT 'papers',        COUNT(*) FROM papers
+SELECT 'authors', COUNT(*) FROM authors
 UNION ALL
-SELECT 'content_units', COUNT(*) FROM content_units
+SELECT 'paper_authors', COUNT(*) FROM paper_authors
 UNION ALL
-SELECT 'resolution_log',COUNT(*) FROM resolution_log;
+SELECT 'content_units', COUNT(*) FROM content_units;
 SQL
+
 echo
-
-echo "== Resolution methods =="
-sqlite3 "$DB" <<'SQL'
-.headers on
-.mode column
-SELECT method, COUNT(*) AS count
-FROM resolution_log
-GROUP BY method
-ORDER BY count DESC;
-SQL
-echo
-
-echo "== Papers missing abstracts =="
-sqlite3 "$DB" <<'SQL'
-.headers on
-.mode column
-SELECT paper_id, title
-FROM papers
-WHERE abstract IS NULL OR abstract = '';
-SQL
-echo
-
-echo "== Sample papers =="
-sqlite3 "$DB" <<'SQL'
-.headers on
-.mode column
-SELECT paper_id, year, venue, substr(title, 1, 60) AS title
-FROM papers
-ORDER BY year DESC
-LIMIT 5;
-SQL
-echo
-
-echo "== Sample abstracts (content_units) =="
-sqlite3 "$DB" <<'SQL'
-.headers on
-.mode column
-SELECT paper_id, substr(text, 1, 80) AS abstract_snippet
-FROM content_units
-WHERE type = 'abstract'
-LIMIT 5;
-SQL
-echo
-
-echo "== Basic integrity checks =="
-
-echo "- Papers without content units:"
-sqlite3 "$DB" <<'SQL'
-SELECT COUNT(*)
-FROM papers p
-LEFT JOIN content_units c
-  ON p.paper_id = c.paper_id
-WHERE c.paper_id IS NULL;
-SQL
-
 echo "- Content units without papers:"
 sqlite3 "$DB" <<'SQL'
 SELECT COUNT(*)
@@ -86,6 +31,48 @@ FROM content_units c
 LEFT JOIN papers p
   ON c.paper_id = p.paper_id
 WHERE p.paper_id IS NULL;
+SQL
+
+# ------------------------------------------------------------
+# NEW: Author inspection with ORCID visibility
+# ------------------------------------------------------------
+
+echo
+echo "== Authors (sample, including ORCID when present) =="
+sqlite3 "$DB" -header -column <<'SQL'
+SELECT
+  author_id,
+  name,
+  normalized_name,
+  CASE
+    WHEN orcid IS NOT NULL THEN orcid
+    ELSE '(no ORCID)'
+  END AS orcid
+FROM authors
+ORDER BY name
+LIMIT 20;
+SQL
+
+echo
+echo "== ORCID coverage summary =="
+sqlite3 "$DB" <<'SQL'
+SELECT
+  COUNT(*) AS total_authors,
+  SUM(orcid IS NOT NULL) AS authors_with_orcid,
+  ROUND(100.0 * SUM(orcid IS NOT NULL) / COUNT(*), 2) AS pct_with_orcid
+FROM authors;
+SQL
+
+echo
+echo "== Authors with ORCID only (sample) =="
+sqlite3 "$DB" -header -column <<'SQL'
+SELECT
+  name,
+  orcid
+FROM authors
+WHERE orcid IS NOT NULL
+ORDER BY name
+LIMIT 20;
 SQL
 
 echo
