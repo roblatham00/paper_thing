@@ -1,8 +1,9 @@
 """
-Phase-2 author identity resolution logic (v1.1).
+Phase-2 author identity resolution logic (v1.2).
 
 Adds:
-- ORCID-aware name similarity relation types
+- ORCID-aware name similarity relations (v1.1)
+- Co-author overlap evidence + relations (v1.2)
 
 Does NOT:
 - change identity membership rules
@@ -14,25 +15,44 @@ from difflib import SequenceMatcher
 
 
 NAME_SIMILARITY_THRESHOLD = 0.85
-ORCID_CONFLICT_STRENGTH_CAP = 0.95  # UX cap, not semantic
+COAUTHOR_OVERLAP_THRESHOLD = 0.10   # conservative
+ORCID_CONFLICT_STRENGTH_CAP = 0.95  # UX cap only
 
+
+# ---------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------
 
 def name_similarity(a: str, b: str) -> float:
     return SequenceMatcher(None, a, b).ratio()
 
 
-def classify_name_relation(a_orcid, b_orcid) -> str:
+def classify_relation(a_orcid, b_orcid, base: str) -> str:
     """
-    Determine relation type based on ORCID context.
+    Classify relation type with ORCID context.
     """
     if a_orcid and b_orcid and a_orcid != b_orcid:
-        return "name_similar_orcid_conflict"
+        return f"{base}_orcid_conflict"
     if a_orcid or b_orcid:
-        return "name_similar_orcid_unknown"
-    return "name_similar_no_orcid"
+        return f"{base}_orcid_unknown"
+    return f"{base}_no_orcid"
 
+
+def jaccard(a: set, b: set) -> float:
+    if not a and not b:
+        return 0.0
+    return len(a & b) / len(a | b)
+
+
+# ---------------------------------------------------------------------
+# Resolver
+# ---------------------------------------------------------------------
 
 def resolve_authors_v1(corpus_conn, identity_store, run_id):
+    # ------------------------------------------------------------
+    # Load authors
+    # ------------------------------------------------------------
+
     rows = corpus_conn.execute(
         """
         SELECT author_id, name, normalized_name, orcid
@@ -49,6 +69,25 @@ def resolve_authors_v1(corpus_conn, identity_store, run_id):
         }
         for r in rows
     ]
+
+    # ------------------------------------------------------------
+    # Build co-author sets (once)
+    # ------------------------------------------------------------
+
+    coauthor_rows = corpus_conn.execute(
+        """
+        SELECT pa1.author_id AS author_id,
+               pa2.author_id AS coauthor_id
+        FROM paper_authors pa1
+        JOIN paper_authors pa2
+          ON pa1.paper_id = pa2.paper_id
+         AND pa1.author_id != pa2.author_id
+        """
+    ).fetchall()
+
+    coauthors = defaultdict(set)
+    for r in coauthor_rows:
+        coauthors[r["author_id"]].add(r["coauthor_id"])
 
     # ------------------------------------------------------------
     # Step 1: ORCID grouping (unchanged)
@@ -118,7 +157,7 @@ def resolve_authors_v1(corpus_conn, identity_store, run_id):
         identity_for_author[a["author_id"]] = identity_id
 
     # ------------------------------------------------------------
-    # Step 3: Name similarity evidence + ORCID-aware relations
+    # Step 3: Name similarity relations (unchanged logic, v1.1)
     # ------------------------------------------------------------
 
     for i, a in enumerate(authors):
@@ -133,50 +172,19 @@ def resolve_authors_v1(corpus_conn, identity_store, run_id):
 
             ida = identity_for_author[a["author_id"]]
             idb = identity_for_author[b["author_id"]]
-
             if ida == idb:
                 continue
 
-            relation_type = classify_name_relation(
-                a["orcid"],
-                b["orcid"],
+            relation_type = classify_relation(
+                a["orcid"], b["orcid"], "name_similar"
             )
 
-            # Cap strength for ORCID conflict (UX choice)
             strength = (
                 min(sim, ORCID_CONFLICT_STRENGTH_CAP)
-                if relation_type == "name_similar_orcid_conflict"
+                if "orcid_conflict" in relation_type
                 else sim
             )
 
-            # Evidence for each identity
-            identity_store.add_evidence(
-                ida,
-                evidence_type="name_similarity",
-                author_id=a["author_id"],
-                evidence_value=b["normalized_name"],
-                strength=strength,
-                source="heuristic",
-                details={
-                    "other_author_id": b["author_id"],
-                    "relation_type": relation_type,
-                },
-            )
-
-            identity_store.add_evidence(
-                idb,
-                evidence_type="name_similarity",
-                author_id=b["author_id"],
-                evidence_value=a["normalized_name"],
-                strength=strength,
-                source="heuristic",
-                details={
-                    "other_author_id": a["author_id"],
-                    "relation_type": relation_type,
-                },
-            )
-
-            # Cross-identity relation
             identity_store.add_identity_relation(
                 ida,
                 idb,
@@ -185,8 +193,61 @@ def resolve_authors_v1(corpus_conn, identity_store, run_id):
                 details={
                     "a": a["normalized_name"],
                     "b": b["normalized_name"],
-                    "a_orcid": a["orcid"],
-                    "b_orcid": b["orcid"],
                 },
+            )
+
+    # ------------------------------------------------------------
+    # Step 4: Co-author overlap relations (NEW)
+    # ------------------------------------------------------------
+
+    for i, a in enumerate(authors):
+        for b in authors[i + 1 :]:
+            ca = coauthors.get(a["author_id"], set())
+            cb = coauthors.get(b["author_id"], set())
+
+            overlap = jaccard(ca, cb)
+            if overlap < COAUTHOR_OVERLAP_THRESHOLD:
+                continue
+
+            ida = identity_for_author[a["author_id"]]
+            idb = identity_for_author[b["author_id"]]
+            if ida == idb:
+                continue
+
+            relation_type = classify_relation(
+                a["orcid"], b["orcid"], "coauthor_overlap"
+            )
+
+            identity_store.add_identity_relation(
+                ida,
+                idb,
+                relation_type=relation_type,
+                strength=overlap,
+                details={
+                    "overlap": overlap,
+                    "a_coauthors": len(ca),
+                    "b_coauthors": len(cb),
+                },
+            )
+
+            # Evidence for each identity
+            identity_store.add_evidence(
+                ida,
+                evidence_type="coauthor_overlap",
+                author_id=a["author_id"],
+                evidence_value=b["author_id"],
+                strength=overlap,
+                source="corpus",
+                details={"other_author_id": b["author_id"]},
+            )
+
+            identity_store.add_evidence(
+                idb,
+                evidence_type="coauthor_overlap",
+                author_id=b["author_id"],
+                evidence_value=a["author_id"],
+                strength=overlap,
+                source="corpus",
+                details={"other_author_id": a["author_id"]},
             )
 
