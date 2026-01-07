@@ -1,0 +1,9 @@
+name: paper-corpus
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - requests
+  - bibtexparser

@@ -1,0 +1,42 @@
+from paper_corpus.ingest.bibtex import parse_bibtex_file
+from paper_corpus.ingest.resolver import resolve_entry
+
+
+def ingest_bibtex(path, s2_client, oa_client, store):
+    entries = parse_bibtex_file(path)
+
+    for entry in entries:
+        store.save_raw_bibtex(entry)
+
+        paper, resolution = resolve_entry(entry, s2_client, oa_client)
+        store.save_resolution(entry.bibtex_key, resolution)
+
+        if not paper:
+            continue
+
+        store.upsert_paper(paper)
+
+        # Store abstract as content unit
+        if paper.abstract:
+            store.upsert_content_unit(
+                unit_id="u:abstract",
+                paper_id=paper.paper_id,
+                type="abstract",
+                text=paper.abstract,
+            )
+
+        # 🔹 NEW: normalize authors
+        for idx, author in enumerate(paper.authors):
+            author_id = author.get("author_id")
+            name = author.get("name")
+
+            if not author_id or not name:
+                continue
+
+            store.upsert_author(author_id, name)
+            store.link_paper_author(
+                paper_id=paper.paper_id,
+                author_id=author_id,
+                position=idx,
+            )
+
