@@ -13,6 +13,7 @@ class SQLiteStore:
     def __init__(self, path="corpus.db"):
         self.path = Path(path)
         self.conn = sqlite3.connect(self.path)
+        self.conn.row_factory = sqlite3.Row
         self._init_schema()
 
     def _init_schema(self):
@@ -196,3 +197,33 @@ class SQLiteStore:
 
         self.conn.commit()
 
+    def fetch_abstracts(self, selected_only: bool = True):
+        """
+        Fetch abstracts with minimal context for embedding.
+        """
+        if selected_only:
+            query = """
+            SELECT
+              pa.abstract_id,
+              pa.abstract_text,
+              p.title
+            FROM paper_abstracts pa
+            JOIN papers p
+              ON pa.paper_id = p.paper_id
+            WHERE pa.is_selected = 1
+            """
+        else:
+            query = """
+            SELECT
+              pa.abstract_id,
+              pa.abstract_text,
+              p.title
+            FROM paper_abstracts pa
+            JOIN papers p
+              ON pa.paper_id = p.paper_id
+            """
+
+        return self.conn.execute(query).fetchall()
+
+    def close(self):
+        self.conn.close()
