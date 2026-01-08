@@ -1,100 +1,105 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DB="corpus.db"
+DB="${1:-corpus.db}"
 
-if [[ ! -f "$DB" ]]; then
-  echo "❌ Database not found: $DB"
-  exit 1
-fi
+echo "== Corpus database: $DB =="
 
-echo "✅ Found database: $DB"
+# ------------------------------------------------------------
+# Tables
+# ------------------------------------------------------------
 echo
+echo "== Tables =="
+sqlite3 "$DB" ".tables"
 
-echo "== Table row counts =="
-sqlite3 "$DB" <<'SQL'
-.headers on
-SELECT 'papers' AS table_name, COUNT(*) AS rows FROM papers
-UNION ALL
-SELECT 'authors', COUNT(*) FROM authors
-UNION ALL
-SELECT 'paper_authors', COUNT(*) FROM paper_authors
-UNION ALL
-SELECT 'content_units', COUNT(*) FROM content_units;
-SQL
-
+# ------------------------------------------------------------
+# Papers
+# ------------------------------------------------------------
 echo
-echo "- Content units without papers:"
-sqlite3 "$DB" <<'SQL'
-SELECT COUNT(*)
-FROM content_units c
-LEFT JOIN papers p
-  ON c.paper_id = p.paper_id
-WHERE p.paper_id IS NULL;
+echo "== Papers (sample) =="
+sqlite3 "$DB" -header -column <<'SQL'
+SELECT
+  paper_id,
+  title,
+  year,
+  venue
+FROM papers
+ORDER BY year DESC
+LIMIT 5;
 SQL
 
 # ------------------------------------------------------------
-# NEW: Author inspection with ORCID visibility
+# Abstracts
 # ------------------------------------------------------------
-
 echo
-echo "== Authors (sample, including ORCID when present) =="
+echo "== Abstracts (sample snippets) =="
 sqlite3 "$DB" -header -column <<'SQL'
 SELECT
-  author_id,
-  name,
-  normalized_name,
-  CASE
-    WHEN orcid IS NOT NULL THEN orcid
-    ELSE '(no ORCID)'
-  END AS orcid
-FROM authors
-ORDER BY name
-LIMIT 20;
+  pa.abstract_id,
+  pa.paper_id,
+  substr(pa.abstract_text, 1, 120) || '...' AS abstract_snippet,
+  pa.source,
+  pa.is_selected
+FROM paper_abstracts pa
+ORDER BY pa.abstract_id
+LIMIT 5;
 SQL
 
+# ------------------------------------------------------------
+# NEW: Reference counts per paper
+# ------------------------------------------------------------
 echo
-echo "== ORCID coverage summary =="
-sqlite3 "$DB" <<'SQL'
-SELECT
-  COUNT(*) AS total_authors,
-  SUM(orcid IS NOT NULL) AS authors_with_orcid,
-  ROUND(100.0 * SUM(orcid IS NOT NULL) / COUNT(*), 2) AS pct_with_orcid
-FROM authors;
-SQL
-
-echo
-echo "== Authors with ORCID only (sample) =="
+echo "== Reference counts per paper (top citing papers) =="
 sqlite3 "$DB" -header -column <<'SQL'
 SELECT
-  name,
-  orcid
-FROM authors
-WHERE orcid IS NOT NULL
-ORDER BY name
-LIMIT 20;
+  pr.citing_paper_id,
+  p.title,
+  COUNT(*) AS n_references
+FROM paper_references pr
+JOIN papers p
+  ON p.paper_id = pr.citing_paper_id
+GROUP BY pr.citing_paper_id
+ORDER BY n_references DESC
+LIMIT 5;
 SQL
 
+# ------------------------------------------------------------
+# NEW: Sample references for a few papers
+# ------------------------------------------------------------
 echo
-echo "== Abstract snippets (selected abstracts) =="
-sqlite3 corpus.db -header -column <<'SQL'
+echo "== Sample paper references (citing → cited) =="
+sqlite3 "$DB" -header -column <<'SQL'
 SELECT
-  p.paper_id,
-  substr(p.title, 1, 50) || CASE WHEN length(p.title) > 50 THEN '…' ELSE '' END AS title,
-  substr(
-    replace(replace(p.abstract, char(10), ' '), char(13), ' '),
-    1,
-    200
-  ) || CASE
-         WHEN length(p.abstract) > 200 THEN '…'
-         ELSE ''
-       END AS abstract_snippet
-FROM papers p
-WHERE p.abstract IS NOT NULL
-ORDER BY length(p.abstract) DESC
+  pr.citing_paper_id,
+  substr(p.title, 1, 50) || '...' AS citing_title,
+  pr.cited_paper_id,
+  pr.source
+FROM paper_references pr
+JOIN papers p
+  ON p.paper_id = pr.citing_paper_id
+ORDER BY pr.citing_paper_id
+LIMIT 10;
+SQL
+
+# ------------------------------------------------------------
+# NEW: References where cited paper is already in corpus
+# ------------------------------------------------------------
+echo
+echo "== References with cited paper present in corpus =="
+sqlite3 "$DB" -header -column <<'SQL'
+SELECT
+  pr.citing_paper_id,
+  substr(p1.title, 1, 40) || '...' AS citing_title,
+  pr.cited_paper_id,
+  substr(p2.title, 1, 40) || '...' AS cited_title
+FROM paper_references pr
+JOIN papers p1
+  ON p1.paper_id = pr.citing_paper_id
+JOIN papers p2
+  ON p2.paper_id = pr.cited_paper_id
 LIMIT 10;
 SQL
 
 echo
-echo "✅ Sanity check complete."
+echo "Corpus check complete."
 

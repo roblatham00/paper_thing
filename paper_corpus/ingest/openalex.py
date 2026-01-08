@@ -43,3 +43,13 @@ def reconstruct_abstract(inv_index: dict | None) -> str | None:
 
     return " ".join(words[i] for i in sorted(words))
 
+def extract_references(work: dict) -> list[str]:
+    """
+    Extract referenced OpenAlex work IDs from a work record.
+    """
+    refs = []
+    for rid in work.get("referenced_works", []):
+        # Normalize to OpenAlex ID form you already use
+        refs.append(rid)
+    return refs
+

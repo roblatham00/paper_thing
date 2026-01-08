@@ -77,6 +77,17 @@ class SQLiteStore:
         """)
 
         cur.execute("""
+        CREATE TABLE IF NOT EXISTS paper_references (
+            citing_paper_id TEXT NOT NULL,
+            cited_paper_id  TEXT NOT NULL,
+            source          TEXT NOT NULL,
+            created_at      TEXT NOT NULL,
+            PRIMARY KEY (citing_paper_id, cited_paper_id),
+            FOREIGN KEY (citing_paper_id) REFERENCES papers(paper_id)
+        )
+        """)
+
+        cur.execute("""
         CREATE TABLE IF NOT EXISTS paper_abstracts (
             abstract_id    INTEGER PRIMARY KEY AUTOINCREMENT,
             paper_id       TEXT NOT NULL,
@@ -86,8 +97,7 @@ class SQLiteStore:
             version        TEXT,
             retrieved_at   TEXT NOT NULL,
             confidence     REAL,
-            is_selected    INTEGER DEFAULT 0,
-            FOREIGN KEY (paper_id) REFERENCES papers(paper_id)
+            is_selected    INTEGER DEFAULT 0
         )
         """)
 
@@ -227,3 +237,25 @@ class SQLiteStore:
 
     def close(self):
         self.conn.close()
+
+    def insert_reference(
+        self,
+        citing_paper_id: str,
+        cited_paper_id: str,
+        source: str,
+    ):
+        """
+        Record a citation edge between two papers.
+
+        The cited paper is not required to exist yet.
+        """
+        self.conn.execute(
+            """
+            INSERT OR IGNORE INTO paper_references
+              (citing_paper_id, cited_paper_id, source, created_at)
+            VALUES (?, ?, ?, datetime('now'))
+            """,
+            (citing_paper_id, cited_paper_id, source),
+        )
+        self.conn.commit()
+

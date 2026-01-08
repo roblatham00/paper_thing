@@ -1,6 +1,6 @@
 from paper_corpus.model.paper import Paper
 from paper_corpus.model.paper import Paper
-from paper_corpus.ingest.openalex import reconstruct_abstract
+from paper_corpus.ingest.openalex import reconstruct_abstract, extract_references
 import re
 import time
 
@@ -18,7 +18,7 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
         data = s2_client.get_paper_by_doi(entry.doi)
         print("  S2 lookup:", "HIT" if data else "MISS")
         if data:
-            return paper_from_s2(data), {"method": "doi", "confidence": 0.99}
+            return paper_from_s2(data), {"method": "doi", "confidence": 0.99, "references": None}
 
     if entry.doi:
         data = oa_client.get_work_by_doi(entry.doi)
@@ -27,14 +27,15 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
             return paper_from_openalex(data), {
                 "provider": "openalex",
                 "method": "doi",
-                "confidence": 0.95
+                "confidence": 0.95,
+                "references": extract_references(data)
             }
 
     if s2_client and entry.title:
         data = s2_client.search_by_title(normalized_title, entry.year)
         print("  S2 lookup:", "HIT" if data else "MISS")
         if data:
-            return paper_from_s2(data), {"method": "title_search", "confidence": 0.85}
+            return paper_from_s2(data), {"method": "title_search", "confidence": 0.85, "references": None}
 
     if entry.title:
         data = oa_client.search_by_title(entry.title, entry.year)
@@ -43,10 +44,11 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
             return paper_from_openalex(data), {
                 "provider": "openalex",
                 "method": "title",
-                "confidence": 0.80
+                "confidence": 0.80,
+                "references": extract_references(data)
             }
 
-    return None, {"method": "unresolved", "confidence": 0.0}
+    return None, {"method": "unresolved", "confidence": 0.0, "references": None}
 
 
 def paper_from_s2(data: dict) -> Paper:
