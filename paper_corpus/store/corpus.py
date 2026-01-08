@@ -29,11 +29,18 @@ class SQLiteStore:
         cur.execute("""
         CREATE TABLE IF NOT EXISTS papers (
             paper_id TEXT PRIMARY KEY,
+            doi TEXT,
             title TEXT,
             year INTEGER,
             venue TEXT,
             metadata TEXT
         )
+        """)
+
+        cur.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_papers_doi
+            ON papers(doi)
+            WHERE doi IS NOT NULL;
         """)
 
         cur.execute("""
@@ -126,13 +133,14 @@ class SQLiteStore:
     def upsert_paper(self, paper):
         self.conn.execute(
             """
-            INSERT OR REPLACE INTO papers
-              (paper_id, title, year, venue, metadata)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT OR IGNORE INTO papers
+              (paper_id, title, doi, year, venue, metadata)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
                 paper.paper_id,
                 paper.title,
+                paper.doi,
                 paper.year,
                 paper.venue,
                 json.dumps({

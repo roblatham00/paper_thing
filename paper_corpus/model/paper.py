@@ -5,6 +5,7 @@ from typing import List, Dict
 class Paper:
     paper_id: str
     title: str
+    doi: str | None
     abstract: str | None
     year: int | None
     venue: str | None

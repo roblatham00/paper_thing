@@ -22,7 +22,7 @@ SELECT
   paper_id,
   title,
   year,
-  venue
+  COALESCE(doi, '<none>') AS doi
 FROM papers
 ORDER BY year DESC
 LIMIT 5;

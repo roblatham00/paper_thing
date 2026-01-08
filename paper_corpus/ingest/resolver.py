@@ -8,20 +8,20 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
     normalized_title = normalize_string(entry.title)
 
     print(f"Resolving {entry.bibtex_key}")
-    print("  DOI:", entry.doi)
+    print("  DOI:", normalize_doi(entry.doi))
     print("  Title:", entry.title)
     # print("  Normalized Title:", normalized_title)
     # print("  Year:", entry.year)
     time.sleep(delay)
 
     if s2_client and entry.doi:
-        data = s2_client.get_paper_by_doi(entry.doi)
+        data = s2_client.get_paper_by_doi(normalize_doi(entry.doi))
         print("  S2 DOI lookup:", "HIT" if data else "MISS")
         if data:
             return paper_from_s2(data), {"method": "doi", "confidence": 0.99, "references": None}
 
     if entry.doi:
-        data = oa_client.get_work_by_doi(entry.doi)
+        data = oa_client.get_work_by_doi(normalize_doi(entry.doi))
         print("  OA DOI lookup:", "HIT" if data else "MISS")
         if data:
             return paper_from_openalex(data), {
@@ -55,6 +55,7 @@ def paper_from_s2(data: dict) -> Paper:
     return Paper(
         paper_id=data["paperId"],
         title=data["title"],
+        doi=normalize_doi(data.get("doi")),
         abstract=data.get("abstract"),
         year=data.get("year"),
         venue=data.get("venue"),
@@ -90,7 +91,7 @@ def paper_from_openalex(data: dict, debug: bool = True) -> Paper:
 
     # --- DOI handling ---
     ids = data.get("ids", {}) or {}
-    doi = ids.get("doi")
+    doi = normalize_doi(ids.get("doi"))
 
     if debug:
         paper_id = data.get("id")
@@ -112,6 +113,7 @@ def paper_from_openalex(data: dict, debug: bool = True) -> Paper:
     return Paper(
         paper_id=data["id"],  # OpenAlex work ID
         title=data["title"],
+        doi=doi,
         abstract=abstract,
         year=data.get("publication_year"),
         venue=data.get("host_venue", {}).get("display_name"),
@@ -122,7 +124,6 @@ def paper_from_openalex(data: dict, debug: bool = True) -> Paper:
         ],
         citation_count=data.get("cited_by_count", 0),
     )
-
 
 
 def normalize_string(title: str) -> str:
@@ -139,4 +140,17 @@ def normalize_string(title: str) -> str:
     title = re.sub(r"\s+", " ", title)
 
     return title.strip()
+
+
+def normalize_doi(doi: str | None) -> str | None:
+    if not doi:
+        return None
+
+    doi = doi.strip().lower()
+
+    for prefix in ("https://doi.org/", "http://doi.org/", "doi:"):
+        if doi.startswith(prefix):
+            doi = doi[len(prefix):]
+
+    return doi or None
 
