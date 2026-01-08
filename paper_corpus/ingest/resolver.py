@@ -10,19 +10,19 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
     print(f"Resolving {entry.bibtex_key}")
     print("  DOI:", entry.doi)
     print("  Title:", entry.title)
-    print("  Normalized Title:", normalized_title)
-    print("  Year:", entry.year)
+    # print("  Normalized Title:", normalized_title)
+    # print("  Year:", entry.year)
     time.sleep(delay)
 
     if s2_client and entry.doi:
         data = s2_client.get_paper_by_doi(entry.doi)
-        print("  S2 lookup:", "HIT" if data else "MISS")
+        print("  S2 DOI lookup:", "HIT" if data else "MISS")
         if data:
             return paper_from_s2(data), {"method": "doi", "confidence": 0.99, "references": None}
 
     if entry.doi:
         data = oa_client.get_work_by_doi(entry.doi)
-        print("  OA lookup:", "HIT" if data else "MISS")
+        print("  OA DOI lookup:", "HIT" if data else "MISS")
         if data:
             return paper_from_openalex(data), {
                 "provider": "openalex",
@@ -33,13 +33,13 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
 
     if s2_client and entry.title:
         data = s2_client.search_by_title(normalized_title, entry.year)
-        print("  S2 lookup:", "HIT" if data else "MISS")
+        print("  S2 Title lookup:", "HIT" if data else "MISS")
         if data:
             return paper_from_s2(data), {"method": "title_search", "confidence": 0.85, "references": None}
 
     if entry.title:
         data = oa_client.search_by_title(entry.title, entry.year)
-        print("  OA lookup:", f"HIT" if data else "MISS")
+        print("  OA Title lookup:", f"HIT" if data else "MISS")
         if data:
             return paper_from_openalex(data), {
                 "provider": "openalex",
@@ -64,8 +64,7 @@ def paper_from_s2(data: dict) -> Paper:
         citation_count=data.get("citationCount", 0),
     )
 
-
-def paper_from_openalex(data: dict) -> Paper:
+def paper_from_openalex(data: dict, debug: bool = True) -> Paper:
     authors = []
 
     for a in data.get("authorships", []):
@@ -84,21 +83,46 @@ def paper_from_openalex(data: dict) -> Paper:
             }
         )
 
+    # --- Abstract handling ---
+    abstract = reconstruct_abstract(
+        data.get("abstract_inverted_index")
+    )
+
+    # --- DOI handling ---
+    ids = data.get("ids", {}) or {}
+    doi = ids.get("doi")
+
+    if debug:
+        paper_id = data.get("id")
+        title = data.get("title")
+
+        print(f"  [OpenAlex] {paper_id}")
+        print(f"    Title: {title}")
+
+        if doi:
+            print(f"    DOI: {doi}")
+        else:
+            print("    DOI: <none>")
+
+        if abstract:
+            print(f"    Abstract: present ({len(abstract)} chars)")
+        else:
+            print("    Abstract: <none>")
+
     return Paper(
         paper_id=data["id"],  # OpenAlex work ID
         title=data["title"],
-        abstract=reconstruct_abstract(
-            data.get("abstract_inverted_index")
-        ),
+        abstract=abstract,
         year=data.get("publication_year"),
         venue=data.get("host_venue", {}).get("display_name"),
         authors=authors,
-        external_ids=data.get("ids", {}),
+        external_ids=ids,
         fields_of_study=[
             c["display_name"] for c in data.get("concepts", [])
         ],
         citation_count=data.get("cited_by_count", 0),
     )
+
 
 
 def normalize_string(title: str) -> str:

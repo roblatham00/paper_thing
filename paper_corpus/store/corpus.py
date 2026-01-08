@@ -30,7 +30,6 @@ class SQLiteStore:
         CREATE TABLE IF NOT EXISTS papers (
             paper_id TEXT PRIMARY KEY,
             title TEXT,
-            abstract TEXT,
             year INTEGER,
             venue TEXT,
             metadata TEXT
@@ -198,12 +197,6 @@ class SQLiteStore:
             """,
             (paper_id, source, abstract_text, confidence, int(select)),
         )
-
-        if select:
-            self.conn.execute(
-                "UPDATE papers SET abstract = ? WHERE paper_id = ?",
-                (abstract_text, paper_id),
-            )
 
         self.conn.commit()
 
