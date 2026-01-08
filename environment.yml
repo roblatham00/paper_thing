@@ -1,0 +1,13 @@
+name: paper-corpus
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - requests
+  - torchaudio
+  - torchvision
+  - pytorch[version='>=2.6']
+  - transformers
+  - bibtexparser
