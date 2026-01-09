@@ -7,6 +7,7 @@ It operates on already-open stores.
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 from transformers import AutoTokenizer, AutoModel
 
 
@@ -30,6 +31,11 @@ def load_specter2(model_name: str, device: str):
     return tokenizer, model
 
 
+def l2_normalize(v: np.ndarray) -> np.ndarray:
+    norm = np.linalg.norm(v)
+    return v if norm == 0 else v / norm
+
+
 def embed_batch(texts, tokenizer, model, max_tokens: int, device: str):
     encoded = tokenizer(
         texts,
@@ -46,6 +52,7 @@ def embed_batch(texts, tokenizer, model, max_tokens: int, device: str):
 
         # Mean pooling
         last_hidden = outputs.last_hidden_state
+        last_hidden = F.normalize(last_hidden, p=2, dim=1)
         attention_mask = encoded["attention_mask"].unsqueeze(-1)
 
         masked = last_hidden * attention_mask

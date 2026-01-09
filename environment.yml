@@ -10,4 +10,6 @@ dependencies:
   - torchvision
   - pytorch[version='>=2.6']
   - transformers
+  - faiss-cpu
   - bibtexparser
+

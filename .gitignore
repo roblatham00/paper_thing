@@ -4,3 +4,4 @@ __pycache__
 corpus.db
 identity.db
 embeddings.db
+faiss
