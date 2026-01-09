@@ -42,6 +42,34 @@ def ingest_bibtex(path, s2_client, oa_client, store):
                 select=select,
             )
 
+        # --- S2 abstract fallback ---
+        has_abstract = store.has_selected_abstract(paper.paper_id)
+        if not has_abstract:
+            s2_data = None
+
+        if paper.doi:
+                s2_data = s2_client.get_paper_by_doi(paper.doi)
+
+        if not s2_data and paper.title:
+            s2_data = s2_client.search_paper_by_title(
+                paper.title,
+                year=paper.year,
+            )
+
+        if s2_data:
+            abstract = s2_data.get("abstract")
+            if abstract:
+                store.insert_abstract(
+                    paper_id=paper.paper_id,
+                    abstract_text=abstract,
+                    source="semantic_scholar",
+                    confidence=0.6,
+                    select=True,
+                )
+                print(
+                    f"    [S2] Abstract filled for {paper.paper_id}"
+                    f" (api_key={'yes' if s2_client.api_key else 'no'})"
+                )
 
 
         # 🔹 NEW: normalize authors
