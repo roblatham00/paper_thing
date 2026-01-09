@@ -50,8 +50,8 @@ def parse_bibtex_file(path: str):
         # Prefer "abstract"; fall back to other occasionally-used bibtex fields
         abstract = (
             e.get("abstract")
-            or e.get("annote")   # sometimes used for extended notes/abstract-like text
-            or e.get("note")     # last-resort fallback
+            # or e.get("annote")   # sometimes used for extended notes/abstract-like text
+            # or e.get("note")     # last-resort fallback
         )
 
         entries.append(
