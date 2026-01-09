@@ -8,7 +8,8 @@ from paper_corpus.store.corpus import SQLiteStore
 if __name__ == "__main__":
     api_key = os.environ.get("SEMANTICSCHOLAR_API_KEY")
     if not api_key:
-        s2_client = None
+        # s2_client = None
+        s2_client = SemanticScholarClient(api_key)
     else:
         s2_client = SemanticScholarClient(api_key)
 

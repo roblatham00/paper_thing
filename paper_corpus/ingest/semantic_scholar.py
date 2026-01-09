@@ -7,10 +7,14 @@ FIELDS = (
 )
 
 class SemanticScholarClient:
-    def __init__(self, api_key: str):
+    def __init__(self, api_key: str|None):
         self.session = requests.Session()
-        self.session.headers.update({"x-api-key": api_key,
-                                     "User-Agent": "paper-corpus/0.1 (contact: rross@anl.gov)"})
+        if api_key:
+            self.session.headers.update({"x-api-key": api_key,
+                                         "User-Agent": "paper-corpus/0.1 (contact: rross@anl.gov)"})
+        else:
+            self.session.headers.update({"User-Agent": "paper-corpus/0.1 (contact: rross@anl.gov)"})
+
 
     def get_paper_by_doi(self, doi: str):
         r = self.session.get(

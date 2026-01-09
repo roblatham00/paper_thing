@@ -4,7 +4,7 @@ from paper_corpus.ingest.openalex import reconstruct_abstract, extract_reference
 import re
 import time
 
-def resolve_entry(entry, s2_client, oa_client, delay=2):
+def resolve_entry(entry, s2_client, oa_client, delay=1):
     normalized_title = normalize_string(entry.title)
 
     print(f"Resolving {entry.bibtex_key}")
@@ -14,13 +14,7 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
     # print("  Year:", entry.year)
     time.sleep(delay)
 
-    if s2_client and entry.doi:
-        data = s2_client.get_paper_by_doi(normalize_doi(entry.doi))
-        print("  S2 DOI lookup:", "HIT" if data else "MISS")
-        if data:
-            return paper_from_s2(data), {"method": "doi", "confidence": 0.99, "references": None}
-
-    if entry.doi:
+    if oa_client and entry.doi:
         data = oa_client.get_work_by_doi(normalize_doi(entry.doi))
         print("  OA DOI lookup:", "HIT" if data else "MISS")
         if data:
@@ -31,13 +25,13 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
                 "references": extract_references(data)
             }
 
-    if s2_client and entry.title:
-        data = s2_client.search_by_title(normalized_title, entry.year)
-        print("  S2 Title lookup:", "HIT" if data else "MISS")
+    if s2_client and entry.doi:
+        data = s2_client.get_paper_by_doi(normalize_doi(entry.doi))
+        print("  S2 DOI lookup:", "HIT" if data else "MISS")
         if data:
-            return paper_from_s2(data), {"method": "title_search", "confidence": 0.85, "references": None}
+            return paper_from_s2(data), {"method": "doi", "confidence": 0.99, "references": None}
 
-    if entry.title:
+    if oa_client and entry.title:
         data = oa_client.search_by_title(entry.title, entry.year)
         print("  OA Title lookup:", f"HIT" if data else "MISS")
         if data:
@@ -47,6 +41,12 @@ def resolve_entry(entry, s2_client, oa_client, delay=2):
                 "confidence": 0.80,
                 "references": extract_references(data)
             }
+
+    if s2_client and entry.title:
+        data = s2_client.search_by_title(normalized_title, entry.year)
+        print("  S2 Title lookup:", "HIT" if data else "MISS")
+        if data:
+            return paper_from_s2(data), {"method": "title_search", "confidence": 0.85, "references": None}
 
     return None, {"method": "unresolved", "confidence": 0.0, "references": None}
 
