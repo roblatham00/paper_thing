@@ -130,8 +130,8 @@ class SQLiteStore:
         )
         self.conn.commit()
 
-    def upsert_paper(self, paper):
-        self.conn.execute(
+    def upsert_paper(self, paper) -> bool:
+        cur = self.conn.execute(
             """
             INSERT OR IGNORE INTO papers
               (paper_id, title, doi, year, venue, metadata)
@@ -152,6 +152,9 @@ class SQLiteStore:
             ),
         )
         self.conn.commit()
+
+        # true if a new row (paper) was actually inserted
+        return cur.rowcount == 1
 
     def upsert_content_unit(self, unit_id, paper_id, type, text):
         self.conn.execute(
@@ -247,6 +250,20 @@ class SQLiteStore:
             LIMIT 1
             """,
             (paper_id,),
+        )
+        return cur.fetchone() is not None
+
+
+    def has_abstract_from_source(self, paper_id: str, source: str) -> bool:
+        cur = self.conn.execute(
+            """
+            SELECT 1
+            FROM paper_abstracts
+            WHERE paper_id = ?
+              AND source = ?
+            LIMIT 1
+            """,
+            (paper_id, source),
         )
         return cur.fetchone() is not None
 

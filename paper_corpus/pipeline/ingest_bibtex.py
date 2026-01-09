@@ -14,23 +14,25 @@ def ingest_bibtex(path, s2_client, oa_client, store):
         if not paper:
             continue
 
-        store.upsert_paper(paper)
+        paper_inserted = store.upsert_paper(paper)
 
-        # Store abstract as in separate table
-        if paper.abstract:
+        # Store OA abstract in separate table
+        if paper.abstract and (paper_inserted or not store.has_abstract_from_source(paper.paper_id, "openalex")):
+            select = not store.has_selected_abstract(paper.paper_id)
+
             store.insert_abstract(
                 paper_id=paper.paper_id,
                 source="openalex",
                 abstract_text=paper.abstract,
                 confidence=0.8,
-                select=True,
+                select=select,
             )
 
         # --- BibTeX abstract fallback ---
         bibtex_abstract = getattr(entry, "abstract", None)
 
-        if bibtex_abstract:
-            print("    bibtex abstract found")
+        if bibtex_abstract and not store.has_selected_abstract(paper.paper_id):
+            print("    Inserting bibtex abstract")
             bibtex_abstract = bibtex_abstract.strip()
             select = not store.has_selected_abstract(paper.paper_id)
 
@@ -47,29 +49,29 @@ def ingest_bibtex(path, s2_client, oa_client, store):
         if not has_abstract:
             s2_data = None
 
-        if paper.doi:
-                s2_data = s2_client.get_paper_by_doi(paper.doi)
+            if paper.doi:
+                    s2_data = s2_client.get_paper_by_doi(paper.doi)
 
-        if not s2_data and paper.title:
-            s2_data = s2_client.search_paper_by_title(
-                paper.title,
-                year=paper.year,
-            )
+            if not s2_data and paper.title:
+                s2_data = s2_client.search_paper_by_title(
+                    paper.title,
+                    year=paper.year,
+                )
 
-        if s2_data:
-            abstract = s2_data.get("abstract")
-            if abstract:
-                store.insert_abstract(
-                    paper_id=paper.paper_id,
-                    abstract_text=abstract,
-                    source="semantic_scholar",
-                    confidence=0.6,
-                    select=True,
-                )
-                print(
-                    f"    [S2] Abstract filled for {paper.paper_id}"
-                    f" (api_key={'yes' if s2_client.api_key else 'no'})"
-                )
+            if s2_data:
+                abstract = s2_data.get("abstract")
+                if abstract:
+                    store.insert_abstract(
+                        paper_id=paper.paper_id,
+                        abstract_text=abstract,
+                        source="semantic_scholar",
+                        confidence=0.6,
+                        select=True,
+                    )
+                    print(
+                        f"    [S2] Abstract filled for {paper.paper_id}"
+                        f" (api_key={'yes' if s2_client.api_key else 'no'})"
+                    )
 
 
         # 🔹 NEW: normalize authors
