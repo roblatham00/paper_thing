@@ -9,3 +9,4 @@ class RawBibtexEntry:
     year: Optional[int]
     doi: Optional[str]
     arxiv_id: Optional[str]
+    abstract: Optional[str]

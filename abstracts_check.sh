@@ -6,7 +6,7 @@ DB="${1:-corpus.db}"
 echo "== Abstracts check: $DB =="
 
 # ------------------------------------------------------------
-# How many abstracts exist?
+# Abstract counts
 # ------------------------------------------------------------
 echo
 echo "== Abstract counts =="
@@ -32,7 +32,7 @@ ORDER BY n DESC;
 SQL
 
 # ------------------------------------------------------------
-# Abstracts with missing text (should be zero)
+# Abstracts with missing text
 # ------------------------------------------------------------
 echo
 echo "== Abstracts with NULL or empty text =="
@@ -45,39 +45,42 @@ WHERE abstract_text IS NULL
 SQL
 
 # ------------------------------------------------------------
-# Sample abstract snippets
+# Sample papers (IDs only)
 # ------------------------------------------------------------
 echo
-echo "== Sample abstract snippets =="
+echo "== Sample papers =="
 sqlite3 "$DB" -header -column <<'SQL'
 SELECT
-  pa.abstract_id,
-  pa.paper_id,
-  substr(pa.abstract_text, 1, 120) || '...' AS snippet,
-  pa.source,
-  pa.is_selected
-FROM paper_abstracts pa
-ORDER BY pa.abstract_id
-LIMIT 5;
+  paper_id,
+  substr(title, 1, 60) || '...' AS title
+FROM papers
+ORDER BY year DESC
+LIMIT 3;
 SQL
 
 # ------------------------------------------------------------
-# Selected abstracts joined to papers (sanity check)
+# NEW: All abstracts for sample papers
 # ------------------------------------------------------------
 echo
-echo "== Selected abstracts joined to papers =="
+echo "== All abstracts for sample papers =="
 sqlite3 "$DB" -header -column <<'SQL'
+WITH sample_papers AS (
+  SELECT paper_id
+  FROM papers
+  ORDER BY year DESC
+  LIMIT 3
+)
 SELECT
+  pa.paper_id,
   pa.abstract_id,
-  p.paper_id,
-  substr(p.title, 1, 60) || '...' AS title,
-  substr(pa.abstract_text, 1, 80) || '...' AS snippet
+  pa.source,
+  pa.confidence,
+  pa.is_selected,
+  substr(pa.abstract_text, 1, 200) || '...' AS abstract_snippet
 FROM paper_abstracts pa
-JOIN papers p
-  ON p.paper_id = pa.paper_id
-WHERE pa.is_selected = 1
-ORDER BY pa.abstract_id
-LIMIT 5;
+JOIN sample_papers sp
+  ON sp.paper_id = pa.paper_id
+ORDER BY pa.paper_id, pa.confidence DESC, pa.abstract_id;
 SQL
 
 echo

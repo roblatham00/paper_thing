@@ -26,6 +26,23 @@ def ingest_bibtex(path, s2_client, oa_client, store):
                 select=True,
             )
 
+        # --- BibTeX abstract fallback ---
+        bibtex_abstract = getattr(entry, "abstract", None)
+
+        if bibtex_abstract:
+            print("    bibtex abstract found")
+            bibtex_abstract = bibtex_abstract.strip()
+            select = not store.has_selected_abstract(paper.paper_id)
+
+            store.insert_abstract(
+                paper_id=paper.paper_id,
+                source="bibtex",
+                abstract_text=bibtex_abstract,
+                confidence=0.4,
+                select=select,
+            )
+
+
 
         # 🔹 NEW: normalize authors
         for idx, author in enumerate(paper.authors):

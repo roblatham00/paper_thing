@@ -236,6 +236,21 @@ class SQLiteStore:
 
         return self.conn.execute(query).fetchall()
 
+
+    def has_selected_abstract(self, paper_id: str) -> bool:
+        cur = self.conn.execute(
+            """
+            SELECT 1
+            FROM paper_abstracts
+            WHERE paper_id = ?
+              AND is_selected = 1
+            LIMIT 1
+            """,
+            (paper_id,),
+        )
+        return cur.fetchone() is not None
+
+
     def close(self):
         self.conn.close()
 
