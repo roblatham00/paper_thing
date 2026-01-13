@@ -5,3 +5,4 @@ corpus.db
 identity.db
 embeddings.db
 faiss
+.opencode
