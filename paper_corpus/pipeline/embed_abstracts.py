@@ -61,7 +61,9 @@ def embed_batch(texts, tokenizer, model, max_tokens: int, device: str):
 
         embeddings = summed / counts
 
-    return embeddings.cpu().numpy()
+    np_embeddings = embeddings.cpu().numpy()
+    np_embeddings = np.stack([l2_normalize(v) for v in np_embeddings])
+    return np_embeddings
 
 
 # ---------------------------------------------------------------------
