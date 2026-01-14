@@ -28,9 +28,14 @@ def main():
         default=os.environ.get("SEMANTICSCHOLAR_API_KEY"),
         help="Semantic Scholar API key (optional)",
     )
+    parser.add_argument(
+        "--no-s2",
+        action="store_true",
+        help="Disable Semantic Scholar lookups",
+    )
     args = parser.parse_args()
 
-    s2_client = SemanticScholarClient(args.s2_api_key)
+    s2_client = None if args.no_s2 else SemanticScholarClient(args.s2_api_key)
     oa_client = OpenAlexClient(email=args.openalex_email)
     store = SQLiteStore(args.corpus_db)
 

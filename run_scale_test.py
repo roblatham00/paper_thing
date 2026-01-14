@@ -191,6 +191,11 @@ def main() -> None:
         "--s2-api-key",
         default=os.environ.get("SEMANTICSCHOLAR_API_KEY"),
     )
+    parser.add_argument(
+        "--no-s2",
+        action="store_true",
+        help="Disable Semantic Scholar lookups",
+    )
     parser.add_argument("--model", default="allenai/specter2_base")
     parser.add_argument("--dim", type=int, default=768)
     parser.add_argument("--device")

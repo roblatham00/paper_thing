@@ -53,7 +53,7 @@ def resolve_paths(args: argparse.Namespace) -> dict[str, str]:
 
 
 def run_ingest(args: argparse.Namespace, corpus_db: str) -> None:
-    s2_client = SemanticScholarClient(args.s2_api_key)
+    s2_client = None if args.no_s2 else SemanticScholarClient(args.s2_api_key)
     oa_client = OpenAlexClient(email=args.openalex_email)
     store = SQLiteStore(corpus_db)
 
@@ -139,6 +139,11 @@ def main() -> None:
     parser.add_argument(
         "--s2-api-key",
         default=os.environ.get("SEMANTICSCHOLAR_API_KEY"),
+    )
+    parser.add_argument(
+        "--no-s2",
+        action="store_true",
+        help="Disable Semantic Scholar lookups",
     )
     parser.add_argument("--model", default="allenai/specter2_base")
     parser.add_argument("--dim", type=int, default=768)

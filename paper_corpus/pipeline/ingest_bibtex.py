@@ -41,11 +41,11 @@ def ingest_bibtex(path, s2_client, oa_client, store):
 
         # --- S2 abstract fallback ---
         has_abstract = store.has_selected_abstract(paper.paper_id)
-        if not has_abstract or oa_is_short:
+        if s2_client and (not has_abstract or oa_is_short):
             s2_data = None
 
             if paper.doi:
-                    s2_data = s2_client.get_paper_by_doi(paper.doi)
+                s2_data = s2_client.get_paper_by_doi(paper.doi)
 
             if not s2_data and paper.title:
                 s2_data = s2_client.search_by_title(

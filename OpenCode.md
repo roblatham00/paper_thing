@@ -5,7 +5,8 @@
 - **Setup:**  
   `conda env create -f environment.yml && conda activate paper-corpus`
 - **Run end-to-end pipeline:**  
-  `python run_pipeline.py --bibtex refs.bib`
+  `python run_pipeline.py --bibtex refs.bib`  
+  Add `--no-s2` to skip Semantic Scholar lookups.
 - **Run individual steps:**  
   ```
   python run_ingest.py --bibtex refs.bib --corpus-db corpus.db
@@ -18,7 +19,7 @@
 - **Check pipeline/output:**  
   Use `*_check.sh` scripts (`abstracts_check.sh`, `corpus_check.sh`, `identity_check.sh`, `embeddings_check.sh`) or `python run_smoke_check.py` for basic validation.
 - **Scale test report:**  
-  `python run_scale_test.py --bibtex ross_proceedings.bib --db-dir scale_artifacts --overwrite-index`
+  `python run_scale_test.py --bibtex ross_proceedings.bib --db-dir scale_artifacts --overwrite-index --no-s2`
 - **Search CLI:**  
   `python run_search.py "author:Ross year:2024"`  
   Add free text for semantic search, use `--exclude-abstract` to skip abstract keyword matching. Output includes title, year, score, snippet, and IDs.
