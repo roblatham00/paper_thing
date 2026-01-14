@@ -19,6 +19,9 @@
   Use `*_check.sh` scripts (`abstracts_check.sh`, `corpus_check.sh`, `identity_check.sh`, `embeddings_check.sh`) or `python run_smoke_check.py` for basic validation.
 - **Scale test report:**  
   `python run_scale_test.py --bibtex ross_proceedings.bib --db-dir scale_artifacts --overwrite-index`
+- **Search CLI:**  
+  `python run_search.py "author:Ross year:2024"`  
+  Add free text for semantic search, use `--exclude-abstract` to skip abstract keyword matching. Output includes title, year, score, snippet, and IDs.
 - **Lint:**  
   Recommend: `ruff paper_corpus/` or `flake8 paper_corpus/`
 - **Test:**  
