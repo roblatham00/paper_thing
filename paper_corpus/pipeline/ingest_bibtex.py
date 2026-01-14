@@ -90,7 +90,9 @@ def ingest_bibtex(path, s2_client, oa_client, store):
                 position=idx,
             )
 
-        for cited_id in resolution["references"]:
+        for cited_id in resolution.get("references") or []:
             store.insert_reference(
-                citing_paper_id = paper.paper_id, cited_paper_id=cited_id, source="openalex"
+                citing_paper_id=paper.paper_id,
+                cited_paper_id=cited_id,
+                source="openalex",
             )
