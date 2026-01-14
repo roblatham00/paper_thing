@@ -53,7 +53,7 @@ def ingest_bibtex(path, s2_client, oa_client, store):
                     s2_data = s2_client.get_paper_by_doi(paper.doi)
 
             if not s2_data and paper.title:
-                s2_data = s2_client.search_paper_by_title(
+                s2_data = s2_client.search_by_title(
                     paper.title,
                     year=paper.year,
                 )

@@ -9,22 +9,33 @@ This script:
 - runs a resolution strategy
 """
 
+import argparse
 import sqlite3
+
 from paper_corpus.store.identity import IdentityStore
 from paper_corpus.pipeline.resolve_authors import resolve_authors_v1
 
 
-CORPUS_DB = "corpus.db"
-IDENTITY_DB = "identity.db"
+DEFAULT_STRATEGY = "author_identity_v1_orcid"
+DEFAULT_NOTES = "Singleton identities + ORCID grouping only"
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="Resolve author identities"
+    )
+    parser.add_argument("--corpus-db", default="corpus.db")
+    parser.add_argument("--identity-db", default="identity.db")
+    parser.add_argument("--strategy", default=DEFAULT_STRATEGY)
+    parser.add_argument("--notes", default=DEFAULT_NOTES)
+    args = parser.parse_args()
+
     # ------------------------------------------------------------
     # Open corpus DB (read-only)
     # ------------------------------------------------------------
 
     corpus = sqlite3.connect(
-        f"file:{CORPUS_DB}?mode=ro",
+        f"file:{args.corpus_db}?mode=ro",
         uri=True,
     )
     corpus.row_factory = sqlite3.Row
@@ -33,11 +44,11 @@ def main():
     # Open identity DB
     # ------------------------------------------------------------
 
-    identity = IdentityStore(IDENTITY_DB)
+    identity = IdentityStore(args.identity_db)
 
     run_id = identity.start_run(
-        strategy="author_identity_v1_orcid",
-        notes="Singleton identities + ORCID grouping only",
+        strategy=args.strategy,
+        notes=args.notes,
     )
 
     # ------------------------------------------------------------
