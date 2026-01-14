@@ -18,7 +18,7 @@ class SemanticScholarClient:
             self.session.headers.update({"User-Agent": "paper-corpus/0.1 (contact: rross@anl.gov)"})
 
         self.delay_with_key = 1
-        self.delay_no_key   = 5
+        self.delay_no_key   = 6
 
     def delay(self) -> int:
         return self.delay_with_key if self.api_key else self.delay_no_key
