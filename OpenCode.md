@@ -4,14 +4,19 @@
 
 - **Setup:**  
   `conda env create -f environment.yml && conda activate paper-corpus`
-- **Run main steps:**  
+- **Run end-to-end pipeline:**  
+  `python run_pipeline.py --bibtex refs.bib`
+- **Run individual steps:**  
   ```
-  python run_ingest.py
-  python run_identity.py
-  python run_embed.py
+  python run_ingest.py --bibtex refs.bib --corpus-db corpus.db
+  python run_identity.py --corpus-db corpus.db --identity-db identity.db
+  python run_embed.py --corpus-db corpus.db --embeddings-db embeddings.db
+  python run_index.py --embeddings-db embeddings.db --index-path faiss/abstracts_specter2.faiss --overwrite
   ```
+- **Customize artifact locations:**  
+  Use `--db-dir` on `run_pipeline.py`, or pass `--corpus-db`, `--identity-db`, `--embeddings-db`, and `--index-path` per script.
 - **Check pipeline/output:**  
-  Use `*_check.sh` scripts (`abstracts_check.sh`, `corpus_check.sh`, `identity_check.sh`, `embeddings_check.sh`) for DB inspection.
+  Use `*_check.sh` scripts (`abstracts_check.sh`, `corpus_check.sh`, `identity_check.sh`, `embeddings_check.sh`) or `python run_smoke_check.py` for basic validation.
 - **Lint:**  
   Recommend: `ruff paper_corpus/` or `flake8 paper_corpus/`
 - **Test:**  
