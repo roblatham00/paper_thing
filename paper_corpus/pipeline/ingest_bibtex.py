@@ -17,36 +17,31 @@ def ingest_bibtex(path, s2_client, oa_client, store):
         paper_inserted = store.upsert_paper(paper)
 
         # Store OA abstract in separate table
-        if paper.abstract and (paper_inserted or not store.has_abstract_from_source(paper.paper_id, "openalex")):
-            select = not store.has_selected_abstract(paper.paper_id)
+        oa_is_short = False
+        if paper.abstract and (
+            paper_inserted
+            or not store.has_abstract_from_source(paper.paper_id, "openalex")
+        ):
+            abstract_text = paper.abstract.strip()
+            oa_is_short = len(abstract_text) < 150
+            select = not oa_is_short and not store.has_selected_abstract(paper.paper_id)
 
             store.insert_abstract(
                 paper_id=paper.paper_id,
                 source="openalex",
-                abstract_text=paper.abstract,
+                abstract_text=abstract_text,
                 confidence=0.8,
                 select=select,
             )
 
-        # --- BibTeX abstract fallback ---
-        bibtex_abstract = getattr(entry, "abstract", None)
-
-        if bibtex_abstract and not store.has_selected_abstract(paper.paper_id):
-            print("    Inserting bibtex abstract")
-            bibtex_abstract = bibtex_abstract.strip()
-            select = not store.has_selected_abstract(paper.paper_id)
-
-            store.insert_abstract(
-                paper_id=paper.paper_id,
-                source="bibtex",
-                abstract_text=bibtex_abstract,
-                confidence=0.4,
-                select=select,
-            )
+            if oa_is_short:
+                print(
+                    "    [OA] Abstract under 150 chars; trying S2 fallback"
+                )
 
         # --- S2 abstract fallback ---
         has_abstract = store.has_selected_abstract(paper.paper_id)
-        if not has_abstract:
+        if not has_abstract or oa_is_short:
             s2_data = None
 
             if paper.doi:
@@ -72,7 +67,22 @@ def ingest_bibtex(path, s2_client, oa_client, store):
                         f"    [S2] Abstract filled for {paper.paper_id}"
                         f" (api_key={'yes' if s2_client.api_key else 'no'})"
                     )
+                    has_abstract = True
 
+        # --- BibTeX abstract fallback ---
+        bibtex_abstract = getattr(entry, "abstract", None)
+
+        if bibtex_abstract and not has_abstract:
+            print("    Inserting bibtex abstract")
+            bibtex_abstract = bibtex_abstract.strip()
+
+            store.insert_abstract(
+                paper_id=paper.paper_id,
+                source="bibtex",
+                abstract_text=bibtex_abstract,
+                confidence=0.4,
+                select=True,
+            )
 
         # 🔹 NEW: normalize authors
         for idx, author in enumerate(paper.authors):
