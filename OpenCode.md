@@ -17,6 +17,8 @@
   Use `--db-dir` on `run_pipeline.py`, or pass `--corpus-db`, `--identity-db`, `--embeddings-db`, and `--index-path` per script.
 - **Check pipeline/output:**  
   Use `*_check.sh` scripts (`abstracts_check.sh`, `corpus_check.sh`, `identity_check.sh`, `embeddings_check.sh`) or `python run_smoke_check.py` for basic validation.
+- **Scale test report:**  
+  `python run_scale_test.py --bibtex ross_proceedings.bib --db-dir scale_artifacts --overwrite-index`
 - **Lint:**  
   Recommend: `ruff paper_corpus/` or `flake8 paper_corpus/`
 - **Test:**  
