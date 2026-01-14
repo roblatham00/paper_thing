@@ -138,5 +138,5 @@ class FaissIndex:
             raise RuntimeError(
                 f"Missing FAISS ID map: {path}"
             )
-        self.abstract_ids = list(np.load(path))
+        self.abstract_ids = np.load(path).astype(int).tolist()
 
