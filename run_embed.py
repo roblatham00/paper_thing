@@ -14,14 +14,18 @@ def choose_device(requested: str | None = None) -> str:
     Priority:
       1. Explicit user request
       2. Apple MPS (Apple Silicon)
-      3. CUDA
-      4. CPU
+      3. Intel XPU
+      4. CUDA
+      5. CPU
     """
     if requested:
         return requested
 
     if torch.backends.mps.is_available():
         return "mps"
+
+    if torch.xpu.is_available():
+        return "xpu"
 
     if torch.cuda.is_available():
         return "cuda"
@@ -41,7 +45,7 @@ def main():
     )
     parser.add_argument(
         "--device",
-        help="Force device: cpu, cuda, or mps (default: auto)",
+        help="Force device: cpu, cuda, xpu, or mps (default: auto)",
     )
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--max-tokens", type=int, default=512)

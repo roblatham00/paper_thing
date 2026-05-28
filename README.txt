@@ -10,6 +10,12 @@ is on ingest starting from bibtex, identification of authors, and embedding of a
 conda env create -f environment.yml
 conda activate paper-corpus
 
+### Slightly different on Aurora
+moudle load frameworks
+python -m venv paper-corpus --system-site-packages
+source paper-corpus/bin/activate
+pip install -r requirements-aurora.txt
+
 ## Optionally provide a bibtex file.
 
 Scripts will work from refs.bib, so replace it if you like.

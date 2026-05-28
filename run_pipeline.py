@@ -31,6 +31,9 @@ def choose_device(requested: str | None = None) -> str:
     if torch.backends.mps.is_available():
         return "mps"
 
+    if torch.xpu.is_available():
+        return "xpu"
+
     if torch.cuda.is_available():
         return "cuda"
 
